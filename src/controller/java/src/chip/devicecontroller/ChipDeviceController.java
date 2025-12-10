@@ -1935,4 +1935,37 @@ public class ChipDeviceController {
     /** Notifies when the registration flow for the ICD completes. */
     void onICDRegistrationComplete(long errorCode, ICDDeviceInfo icdDeviceInfo);
   }
+
+  /** Interface for receiving WebRTC offers from camera devices. */
+  public interface WebRTCOfferCallback {
+    /** Called when a WebRTC offer is received from a camera device. */
+    void onOffer(int sessionId, String sdp);
+  }
+
+  /**
+   * Register WebRTC server cluster to receive offers from camera devices.
+   * @param endpoint The endpoint ID to register the server cluster on (typically 1)
+   */
+  public void registerWebRTCServerCluster(int endpoint) {
+    registerWebRTCServerCluster(deviceControllerPtr, endpoint);
+  }
+
+  /**
+   * Unregister WebRTC server cluster.
+   */
+  public void unregisterWebRTCServerCluster() {
+    unregisterWebRTCServerCluster(deviceControllerPtr);
+  }
+
+  /**
+   * Set callback to receive WebRTC offers from camera devices.
+   * @param callback The callback to receive offers, or null to clear
+   */
+  public void setWebRTCOfferCallback(WebRTCOfferCallback callback) {
+    setWebRTCOfferCallback(deviceControllerPtr, callback);
+  }
+
+  private native void registerWebRTCServerCluster(long deviceControllerPtr, int endpoint);
+  private native void unregisterWebRTCServerCluster(long deviceControllerPtr);
+  private native void setWebRTCOfferCallback(long deviceControllerPtr, WebRTCOfferCallback callback);
 }

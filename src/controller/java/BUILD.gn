@@ -136,6 +136,10 @@ shared_library("jni") {
     "AndroidLogDownloadFromNode.h",
     "AndroidOperationalCredentialsIssuer.cpp",
     "AndroidOperationalCredentialsIssuer.h",
+    "AndroidWebRTCManager.cpp",
+    "AndroidWebRTCManager.h",
+    "AndroidWebRTCRequestorDelegate.cpp",
+    "AndroidWebRTCRequestorDelegate.h",
     "AttestationTrustStoreBridge.cpp",
     "AttestationTrustStoreBridge.h",
     "BdxDiagnosticLogsReceiver.cpp",
@@ -155,6 +159,7 @@ shared_library("jni") {
   deps = [
     ":android_chip_im_jni",
     ":controller_config",
+    "${chip_root}/src/app/clusters/webrtc-transport-requestor-server",
     "${chip_root}/src/app/icd/client:handler",
     "${chip_root}/src/app/icd/client:manager",
     "${chip_root}/src/credentials:default_attestation_verifier",

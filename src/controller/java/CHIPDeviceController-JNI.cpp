@@ -27,6 +27,7 @@
 #include "AndroidDeviceControllerWrapper.h"
 #include "AndroidInteractionClient.h"
 #include "AndroidLogDownloadFromNode.h"
+#include "AndroidWebRTCManager.h"
 #include <controller/java/ControllerConfig.h>
 #include <lib/support/CHIPJNIError.h>
 #include <lib/support/JniReferences.h>
@@ -145,6 +146,9 @@ jint JNI_OnLoad(JavaVM * jvm, void * reserved)
 #if CHIP_DEVICE_CONFIG_DYNAMIC_SERVER
     chip::app::dynamic_server::InitAccessControl();
 #endif // CHIP_DEVICE_CONFIG_DYNAMIC_SERVER
+
+    // Initialize WebRTC Manager
+    chip::Controller::AndroidWebRTCManager::Instance().Init(jvm);
 
 exit:
     if (err != CHIP_NO_ERROR)
@@ -2379,4 +2383,33 @@ CHIP_ERROR N2J_NetworkLocation(JNIEnv * env, jstring ipAddress, jint port, jint 
     VerifyOrExit(!env->ExceptionCheck(), err = CHIP_JNI_ERROR_EXCEPTION_THROWN);
 exit:
     return err;
+}
+
+JNI_METHOD(void, registerWebRTCServerCluster)(JNIEnv * env, jobject self, jlong handle, jint endpoint)
+{
+    chip::DeviceLayer::StackLock lock;
+    ChipLogProgress(Controller, "registerWebRTCServerCluster() called for endpoint %d", endpoint);
+    
+    CHIP_ERROR err = chip::Controller::AndroidWebRTCManager::Instance().RegisterServerCluster(static_cast<chip::EndpointId>(endpoint));
+    if (err != CHIP_NO_ERROR)
+    {
+        ChipLogError(Controller, "Failed to register WebRTC server cluster: %" CHIP_ERROR_FORMAT, err.Format());
+        JniReferences::GetInstance().ThrowError(env, sChipDeviceControllerExceptionCls, err);
+    }
+}
+
+JNI_METHOD(void, unregisterWebRTCServerCluster)(JNIEnv * env, jobject self, jlong handle)
+{
+    chip::DeviceLayer::StackLock lock;
+    ChipLogProgress(Controller, "unregisterWebRTCServerCluster() called");
+    
+    chip::Controller::AndroidWebRTCManager::Instance().UnregisterServerCluster();
+}
+
+JNI_METHOD(void, setWebRTCOfferCallback)(JNIEnv * env, jobject self, jlong handle, jobject callback)
+{
+    chip::DeviceLayer::StackLock lock;
+    ChipLogProgress(Controller, "setWebRTCOfferCallback() called");
+    
+    chip::Controller::AndroidWebRTCManager::Instance().SetCallback(env, callback);
 }
