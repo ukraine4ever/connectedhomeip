@@ -724,8 +724,8 @@ void WebRTCProviderManager::OnDeviceConnectedWrapper(WebrtcTransport * transport
 
     Messaging::ExchangeManager & exchangeMgr = Server::GetInstance().GetExchangeManager();
     
-    // Send to endpoint 65534 on the controller (dynamic WebRTC Requestor cluster endpoint)
-    Controller::InvokeCommandRequest(&exchangeMgr, *session, 65534, cmd, onSuccess, onFailure,
+    // Send to endpoint 1 on the controller (dynamic WebRTC Requestor cluster endpoint)
+    Controller::InvokeCommandRequest(&exchangeMgr, *session, 1, cmd, onSuccess, onFailure,
                                     NullOptional, NullOptional, nullptr, true);
 }
 
@@ -961,8 +961,8 @@ CHIP_ERROR WebRTCProviderManager::SendOfferCommand(Messaging::ExchangeManager & 
     std::string localSdp    = transport->GetLocalDescription();
     command.sdp             = CharSpan::fromCharString(localSdp.c_str());
 
-    // Send to endpoint 65534 on the controller (dynamic WebRTC Requestor cluster endpoint)
-    return Controller::InvokeCommandRequest(&exchangeMgr, sessionHandle, 65534, command, onSuccess, onFailure,
+    // Send to endpoint 1 on the controller (dynamic WebRTC Requestor cluster endpoint)
+    return Controller::InvokeCommandRequest(&exchangeMgr, sessionHandle, 1, command, onSuccess, onFailure,
                                             /* timedInvokeTimeoutMs = */ NullOptional, /* responseTimeout = */ NullOptional,
                                             /* outCancelFn = */ nullptr, /*allowLargePayload = */ true);
 }
