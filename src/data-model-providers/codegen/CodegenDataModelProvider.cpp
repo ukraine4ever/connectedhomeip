@@ -168,11 +168,17 @@ std::optional<DataModel::ActionReturnStatus> CodegenDataModelProvider::InvokeCom
                                                                                      TLV::TLVReader & input_arguments,
                                                                                      CommandHandler * handler)
 {
+    ChipLogProgress(DataManagement, "🔵 InvokeCommand: EP=%u CL=0x%X CMD=0x%X", 
+                    request.path.mEndpointId, request.path.mClusterId, request.path.mCommandId);
+    
     if (auto * cluster = mRegistry.Get(request.path); cluster != nullptr)
     {
+        ChipLogProgress(DataManagement, "🟢 Found cluster in registry, dispatching");
         return cluster->InvokeCommand(request, input_arguments, handler);
     }
 
+    ChipLogProgress(DataManagement, "🟡 Cluster not in registry, trying CommandHandlerInterface");
+    
     CommandHandlerInterface * handler_interface =
         CommandHandlerInterfaceRegistry::Instance().GetCommandHandler(request.path.mEndpointId, request.path.mClusterId);
 

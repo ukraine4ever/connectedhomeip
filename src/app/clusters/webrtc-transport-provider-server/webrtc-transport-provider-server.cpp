@@ -674,6 +674,7 @@ void WebRTCTransportProviderServer::HandleSolicitOffer(HandlerContext & ctx, con
     args.peerNodeId            = GetNodeIdFromCtx(ctx.mCommandHandler);
     args.fabricIndex           = ctx.mCommandHandler.GetAccessingFabricIndex();
     args.originatingEndpointId = req.originatingEndpointID;
+    args.exchangeContext       = ctx.mCommandHandler.GetExchangeContext();
 
     if (req.SFrameConfig.HasValue())
     {

@@ -28,6 +28,7 @@
 #include "AndroidInteractionClient.h"
 #include "AndroidLogDownloadFromNode.h"
 #include "AndroidWebRTCManager.h"
+#include <controller/webrtc/access_control/WebRTCAccessControl.h>
 #include <controller/java/ControllerConfig.h>
 #include <lib/support/CHIPJNIError.h>
 #include <lib/support/JniReferences.h>
@@ -144,7 +145,9 @@ jint JNI_OnLoad(JavaVM * jvm, void * reserved)
 #endif // JAVA_MATTER_CONTROLLER_TEST
 
 #if CHIP_DEVICE_CONFIG_DYNAMIC_SERVER
-    chip::app::dynamic_server::InitAccessControl();
+    // Initialize WebRTC-compatible AccessControl instead of default
+    ChipLogProgress(Controller, "Initializing WebRTC AccessControl in JNI_OnLoad");
+    chip::Controller::AccessControl::InitAccessControlEarly();
 #endif // CHIP_DEVICE_CONFIG_DYNAMIC_SERVER
 
     // Initialize WebRTC Manager
@@ -1463,6 +1466,30 @@ exit:
     }
 }
 
+JNI_METHOD(void, getConnectedDevicePointerWithLargePayload)(JNIEnv * env, jobject self, jlong handle, jlong nodeId, jlong callbackHandle)
+{
+    chip::DeviceLayer::StackLock lock;
+    CHIP_ERROR err                           = CHIP_NO_ERROR;
+    AndroidDeviceControllerWrapper * wrapper = AndroidDeviceControllerWrapper::FromJNIHandle(handle);
+
+    GetConnectedDeviceCallback * connectedDeviceCallback = reinterpret_cast<GetConnectedDeviceCallback *>(callbackHandle);
+    VerifyOrExit(connectedDeviceCallback != nullptr, err = CHIP_ERROR_INVALID_ARGUMENT);
+    
+    // Request large payload capability for WebRTC video streaming
+    err = wrapper->Controller()->GetConnectedDevice(static_cast<chip::NodeId>(nodeId), &connectedDeviceCallback->mOnSuccess,
+                                                    &connectedDeviceCallback->mOnFailure,
+                                                    chip::TransportPayloadCapability::kLargePayload);
+exit:
+    if (err != CHIP_NO_ERROR)
+    {
+        ChipLogError(Controller, "GetConnectedDevice with large payload failed: %" CHIP_ERROR_FORMAT, err.Format());
+        OperationalSessionSetup::ConnectionFailureInfo failureInfo(
+            chip::ScopedNodeId(static_cast<chip::NodeId>(nodeId), wrapper->Controller()->GetFabricIndex()), err,
+            SessionEstablishmentStage::kUnknown);
+        connectedDeviceCallback->mOnFailure.mCall(&connectedDeviceCallback->mOnFailure.mContext, failureInfo);
+    }
+}
+
 JNI_METHOD(void, releaseOperationalDevicePointer)(JNIEnv * env, jobject self, jlong devicePtr)
 {
     chip::DeviceLayer::StackLock lock;
@@ -2385,6 +2412,14 @@ exit:
     return err;
 }
 
+JNI_METHOD(void, initWebRTCAccessControlNative)(JNIEnv * env, jobject self)
+{
+    chip::DeviceLayer::StackLock lock;
+    ChipLogProgress(Controller, "initWebRTCAccessControl() called");
+    
+    chip::Controller::AccessControl::InitAccessControlEarly();
+}
+
 JNI_METHOD(void, registerWebRTCServerCluster)(JNIEnv * env, jobject self, jlong handle, jint endpoint)
 {
     chip::DeviceLayer::StackLock lock;
@@ -2412,4 +2447,24 @@ JNI_METHOD(void, setWebRTCOfferCallback)(JNIEnv * env, jobject self, jlong handl
     ChipLogProgress(Controller, "setWebRTCOfferCallback() called");
     
     chip::Controller::AndroidWebRTCManager::Instance().SetCallback(env, callback);
+}
+
+JNI_METHOD(void, registerWebRTCSession)(JNIEnv * env, jobject self, jlong handle, jint sessionId, jlong peerNodeId, jint peerEndpointId, jint videoStreamId, jint audioStreamId)
+{
+    chip::DeviceLayer::StackLock lock;
+    ChipLogProgress(Controller, "registerWebRTCSession() called: sessionId=%d, peerNode=0x%lx, endpoint=%d", sessionId, static_cast<unsigned long>(peerNodeId), peerEndpointId);
+    
+    CHIP_ERROR err = chip::Controller::AndroidWebRTCManager::Instance().RegisterSession(
+        static_cast<uint16_t>(sessionId),
+        static_cast<chip::NodeId>(peerNodeId),
+        static_cast<chip::EndpointId>(peerEndpointId),
+        static_cast<uint16_t>(videoStreamId),
+        static_cast<uint16_t>(audioStreamId)
+    );
+    
+    if (err != CHIP_NO_ERROR)
+    {
+        ChipLogError(Controller, "Failed to register WebRTC session: %" CHIP_ERROR_FORMAT, err.Format());
+        JniReferences::GetInstance().ThrowError(env, sChipDeviceControllerExceptionCls, err);
+    }
 }

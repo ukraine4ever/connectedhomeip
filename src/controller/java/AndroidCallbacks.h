@@ -137,6 +137,7 @@ struct InvokeCallback : public app::CommandSender::Callback
 
     app::CommandSender * mCommandSender = nullptr;
     JniGlobalReference mWrapperCallbackRef;
+    bool mInUse = true;  // Prevent premature deletion
 };
 
 struct ExtendableInvokeCallback : public app::CommandSender::ExtendableCallback

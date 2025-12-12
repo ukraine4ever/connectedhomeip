@@ -58,6 +58,7 @@ public:
         NodeId peerNodeId;
         FabricIndex fabricIndex;
         EndpointId originatingEndpointId;
+        Messaging::ExchangeContext * exchangeContext = nullptr;
     };
 
     struct ProvideOfferRequestArgs : OfferRequestArgs

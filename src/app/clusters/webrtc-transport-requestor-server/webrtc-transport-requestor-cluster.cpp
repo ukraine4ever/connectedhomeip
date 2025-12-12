@@ -90,12 +90,16 @@ std::optional<DataModel::ActionReturnStatus> WebRTCTransportRequestorServer::Inv
                                                                                            TLV::TLVReader & input_arguments,
                                                                                            CommandHandler * handler)
 {
+    ChipLogProgress(Zcl, "🟡 WebRTCTransportRequestorServer::InvokeCommand - CommandId: 0x%X", request.path.mCommandId);
+    
     switch (request.path.mCommandId)
     {
     case Commands::Offer::Id: {
+        ChipLogProgress(Zcl, "🟡 Dispatching to HandleOffer");
         Commands::Offer::DecodableType req;
         if (DataModel::Decode(input_arguments, req) != CHIP_NO_ERROR)
         {
+            ChipLogError(Zcl, "🔴 Failed to decode Offer command");
             return Status::InvalidCommand;
         }
         return HandleOffer(*handler, req);
@@ -176,28 +180,47 @@ bool WebRTCTransportRequestorServer::IsPeerNodeSessionValid(uint16_t sessionId, 
     NodeId peerNodeId           = GetNodeIdFromCtx(commandHandler);
     FabricIndex peerFabricIndex = commandHandler.GetAccessingFabricIndex();
 
+    ChipLogProgress(Zcl, "🔵 Validating session %u: incoming peer=0x%lx fabric=%u", 
+                    sessionId, static_cast<unsigned long>(peerNodeId), peerFabricIndex);
+
     // Check if the session ID is in the existing sessions list
     WebRTCSessionStruct * existingSession = FindSession(sessionId);
 
     if (!existingSession)
     {
+        ChipLogError(Zcl, "🔴 Session %u not found in registry", sessionId);
         return false;
     }
 
+    ChipLogProgress(Zcl, "🔵 Existing session: peer=0x%lx fabric=%u", 
+                    static_cast<unsigned long>(existingSession->peerNodeID), existingSession->GetFabricIndex());
+
     // Also check that the existing session belongs to the same PeerNodeID / Fabric
     // If it doesn't match, return false
-    return (peerNodeId == existingSession->peerNodeID) && (peerFabricIndex == existingSession->GetFabricIndex());
+    bool valid = (peerNodeId == existingSession->peerNodeID) && (peerFabricIndex == existingSession->GetFabricIndex());
+    
+    if (!valid)
+    {
+        ChipLogError(Zcl, "🔴 Peer/fabric mismatch!");
+    }
+    
+    return valid;
 }
 
 DataModel::ActionReturnStatus WebRTCTransportRequestorServer::HandleOffer(const CommandHandler & commandHandler,
                                                                           const Commands::Offer::DecodableType & req)
 {
     uint16_t sessionId = req.webRTCSessionID;
+    ChipLogProgress(Zcl, "🟢 WebRTCTransportRequestorServer::HandleOffer called for session %u", sessionId);
 
     if (!IsPeerNodeSessionValid(sessionId, commandHandler))
     {
+        ChipLogError(Zcl, "🔴 Session validation failed for session %u", sessionId);
         return Status::NotFound;
     }
+    
+    ChipLogProgress(Zcl, "🟢 Session validation passed, calling delegate");
+
 
     // Create arguments for Delegate.
     Delegate::OfferArgs args;

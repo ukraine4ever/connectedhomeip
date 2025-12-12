@@ -752,9 +752,13 @@ CHIP_ERROR invoke(JNIEnv * env, jlong handle, jlong callbackHandle, jlong device
         app::CommandPathFlags flag =
             isEndpointIdValid ? app::CommandPathFlags::kEndpointIdValid : app::CommandPathFlags::kGroupIdValid;
         app::CommandPathParams path(id, static_cast<ClusterId>(clusterIdObj), static_cast<CommandId>(commandIdObj), flag);
+        ChipLogProgress(Controller, "🔵 Invoke: EP=%u CL=0x%X CMD=0x%X tlvBytes=%s", 
+                       id, static_cast<uint32_t>(clusterIdObj), static_cast<uint32_t>(commandIdObj),
+                       tlvBytesObj != nullptr ? "present" : "NULL");
         if (tlvBytesObj != nullptr)
         {
             JniByteArray tlvBytesObjBytes(env, tlvBytesObj);
+            ChipLogProgress(Controller, "🟢 TLV bytes length: %zu", tlvBytesObjBytes.byteSpan().size());
             SuccessOrExit(err = PutPreencodedInvokeRequest(*commandSender, path, tlvBytesObjBytes.byteSpan()));
         }
         else
@@ -765,8 +769,8 @@ CHIP_ERROR invoke(JNIEnv * env, jlong handle, jlong callbackHandle, jlong device
             VerifyOrExit(!env->ExceptionCheck(), err = CHIP_JNI_ERROR_EXCEPTION_THROWN);
             VerifyOrExit(jsonJniString != nullptr, err = CHIP_ERROR_INVALID_ARGUMENT);
             JniUtfString jsonUtfJniString(env, jsonJniString);
-            // The invoke does not support chunk, kMaxSecureSduLengthBytes should be enough for command json blob
-            uint8_t tlvBytes[chip::app::kMaxSecureSduLengthBytes] = { 0 };
+            // Use large buffer for large payload sessions (e.g., WebRTC SDP)
+            uint8_t tlvBytes[chip::app::kMaxLargeSecureSduLengthBytes] = { 0 };
             MutableByteSpan tlvEncodingLocal{ tlvBytes };
             SuccessOrExit(err = JsonToTlv(std::string(jsonUtfJniString.c_str(), static_cast<size_t>(jsonUtfJniString.size())),
                                           tlvEncodingLocal));

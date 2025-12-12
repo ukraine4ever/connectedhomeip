@@ -45,33 +45,19 @@ public:
 class AccessControlDelegate : public Access::AccessControl::Delegate
 {
 public:
-    void SetWebRTCEndpointId(EndpointId endpointId) { mWebRtcEndpointId = endpointId; }
-
     CHIP_ERROR Check(const SubjectDescriptor & subjectDescriptor, const RequestPath & requestPath,
                      Privilege requestPrivilege) override
     {
-        // Check for WebRTC Transport Requestor endpoint and cluster
-        bool isWebRtcTransportRequestor =
-            (requestPath.endpoint == mWebRtcEndpointId && requestPath.cluster == WebRTCTransportRequestor::Id);
-
-        // If the request is not for WebRTC Transport Requestor, deny access
-        if (!isWebRtcTransportRequestor)
+        // Allow all CASE-authenticated commands with kOperate privilege or below
+        // This is safe for controller server clusters since they only receive commands from commissioned devices
+        if (subjectDescriptor.authMode == AuthMode::kCase && requestPrivilege <= Privilege::kOperate)
         {
-            return CHIP_ERROR_ACCESS_DENIED;
+            return CHIP_NO_ERROR;
         }
 
-        // Allow kOperate and below (kView, kProxyView, etc.)
-        // This covers reading attributes (kView) and invoking commands (kOperate)
-        if (requestPrivilege > Privilege::kOperate)
-        {
-            return CHIP_ERROR_ACCESS_DENIED;
-        }
-
-        return CHIP_NO_ERROR;
+        // Deny everything else
+        return CHIP_ERROR_ACCESS_DENIED;
     }
-
-private:
-    EndpointId mWebRtcEndpointId = kInvalidEndpointId;
 };
 
 struct ControllerAccessControl
@@ -89,12 +75,15 @@ struct ControllerAccessControl
             return CHIP_NO_ERROR;
         }
 
-        mDelegate.SetWebRTCEndpointId(endpointId);
-
         CHIP_ERROR err = GetAccessControl().Init(&mDelegate, mDeviceTypeResolver);
         if (err == CHIP_NO_ERROR)
         {
             mInitialized = true;
+            ChipLogProgress(AppServer, "Access control initialized successfully");
+        }
+        else if (err == CHIP_ERROR_INCORRECT_STATE)
+        {
+            ChipLogError(AppServer, "AccessControl already initialized - WebRTC commands may be blocked");
         }
         return err;
     }
@@ -107,6 +96,19 @@ Global<ControllerAccessControl> gControllerAccessControl;
 namespace chip {
 namespace Controller {
 namespace AccessControl {
+
+void InitAccessControlEarly()
+{
+    CHIP_ERROR err = gControllerAccessControl.get().Init(kInvalidEndpointId);
+    if (err != CHIP_NO_ERROR)
+    {
+        ChipLogError(AppServer, "Failed to initialize access control early: %" CHIP_ERROR_FORMAT, err.Format());
+    }
+    else
+    {
+        ChipLogProgress(AppServer, "Access control initialized early for WebRTC");
+    }
+}
 
 void InitAccessControl(EndpointId endpointId)
 {

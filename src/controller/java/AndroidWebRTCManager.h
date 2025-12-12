@@ -17,6 +17,7 @@ public:
     CHIP_ERROR RegisterServerCluster(EndpointId endpoint);
     void UnregisterServerCluster();
     void SetCallback(JNIEnv * env, jobject callback);
+    CHIP_ERROR RegisterSession(uint16_t sessionId, NodeId peerNodeId, EndpointId peerEndpointId, uint16_t videoStreamId, uint16_t audioStreamId);
 
 private:
     AndroidWebRTCManager() = default;

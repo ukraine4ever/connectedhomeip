@@ -22,6 +22,8 @@ void AndroidWebRTCRequestorDelegate::SetCallback(JNIEnv * env, jobject callback)
 
 CHIP_ERROR AndroidWebRTCRequestorDelegate::HandleOffer(uint16_t sessionId, const OfferArgs & args)
 {
+    ChipLogProgress(Controller, "🔵 HandleOffer called for session %d", sessionId);
+    
     if (mCallback == nullptr || mJavaVM == nullptr)
     {
         ChipLogError(Controller, "Cannot handle offer: callback not set");

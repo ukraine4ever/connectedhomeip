@@ -671,6 +671,15 @@ public class ChipDeviceController {
     getConnectedDevicePointer(deviceControllerPtr, nodeId, jniCallback.getCallbackHandle());
   }
 
+  /**
+   * Get a device pointer with large payload session capability (for WebRTC video streaming).
+   * Use this instead of getConnectedDevicePointer when sending commands that require large payloads.
+   */
+  public void getConnectedDevicePointerWithLargePayload(long nodeId, GetConnectedDeviceCallback callback) {
+    GetConnectedDeviceCallbackJni jniCallback = new GetConnectedDeviceCallbackJni(callback);
+    getConnectedDevicePointerWithLargePayload(deviceControllerPtr, nodeId, jniCallback.getCallbackHandle());
+  }
+
   public void releaseConnectedDevicePointer(long devicePtr) {
     releaseOperationalDevicePointer(devicePtr);
   }
@@ -1732,6 +1741,9 @@ public class ChipDeviceController {
   private native void getConnectedDevicePointer(
       long deviceControllerPtr, long deviceId, long callbackHandle);
 
+  private native void getConnectedDevicePointerWithLargePayload(
+      long deviceControllerPtr, long deviceId, long callbackHandle);
+
   private native void releaseOperationalDevicePointer(long devicePtr);
 
   private native long getGroupDevicePointer(long deviceControllerPtr, int groupId);
@@ -1943,6 +1955,13 @@ public class ChipDeviceController {
   }
 
   /**
+   * Initialize WebRTC access control. Must be called before any Matter initialization.
+   */
+  public static void initWebRTCAccessControl() {
+    initWebRTCAccessControlNative();
+  }
+
+  /**
    * Register WebRTC server cluster to receive offers from camera devices.
    * @param endpoint The endpoint ID to register the server cluster on (typically 1)
    */
@@ -1953,6 +1972,20 @@ public class ChipDeviceController {
   /**
    * Unregister WebRTC server cluster.
    */
+  /**
+   * Register a WebRTC session in the Requestor cluster.
+   * This must be called after receiving SolicitOfferResponse to allow the camera to send Offer commands.
+   *
+   * @param sessionId The session ID from SolicitOfferResponse
+   * @param peerNodeId The camera node ID
+   * @param peerEndpointId The camera endpoint ID
+   * @param videoStreamId The video stream ID
+   * @param audioStreamId The audio stream ID
+   */
+  public void registerWebRTCSession(int sessionId, long peerNodeId, int peerEndpointId, int videoStreamId, int audioStreamId) {
+    registerWebRTCSession(deviceControllerPtr, sessionId, peerNodeId, peerEndpointId, videoStreamId, audioStreamId);
+  }
+
   public void unregisterWebRTCServerCluster() {
     unregisterWebRTCServerCluster(deviceControllerPtr);
   }
@@ -1965,7 +1998,9 @@ public class ChipDeviceController {
     setWebRTCOfferCallback(deviceControllerPtr, callback);
   }
 
+  private static native void initWebRTCAccessControlNative();
   private native void registerWebRTCServerCluster(long deviceControllerPtr, int endpoint);
   private native void unregisterWebRTCServerCluster(long deviceControllerPtr);
   private native void setWebRTCOfferCallback(long deviceControllerPtr, WebRTCOfferCallback callback);
+  private native void registerWebRTCSession(long deviceControllerPtr, int sessionId, long peerNodeId, int peerEndpointId, int videoStreamId, int audioStreamId);
 }

@@ -22,6 +22,12 @@ namespace Controller {
 namespace AccessControl {
 
 /**
+ * Initialize the access control module early, before controller initialization.
+ * This must be called before any Matter controller is created.
+ */
+void InitAccessControlEarly();
+
+/**
  * Initialize the access control module with the specified WebRTC endpoint ID.
  * Must be called on the Matter task queue.
  *

@@ -123,6 +123,7 @@ CHIP_ERROR WebRTCProviderManager::HandleSolicitOffer(const OfferRequestArgs & ar
     requestArgs.videoStreamId         = videoStreamID;
     requestArgs.audioStreamId         = audioStreamID;
     requestArgs.peerId                = ScopedNodeId(args.peerNodeId, args.fabricIndex);
+    requestArgs.exchangeContext       = args.exchangeContext;
 
     if (transport == nullptr)
     {
@@ -673,6 +674,7 @@ void WebRTCProviderManager::ScheduleOfferSend(uint16_t sessionId)
         WebrtcTransport * transport = GetTransport(sessionId);
         if (transport == nullptr)
         {
+            ChipLogError(Camera, "Transport is null for session %u", sessionId);
             return;
         }
 
@@ -681,14 +683,50 @@ void WebRTCProviderManager::ScheduleOfferSend(uint16_t sessionId)
 
         transport->SetCommandType(WebrtcTransport::CommandType::kOffer);
 
-        // Attempt to find or establish a CASE session to the target PeerId.
+        // Android now establishes large payload session before sending SolicitOffer
+        // Just use FindOrEstablishSession which will find the existing large payload session
         CASESessionManager * caseSessionMgr = Server::GetInstance().GetCASESessionManager();
         VerifyOrDie(caseSessionMgr != nullptr);
 
-        // WebRTC Answer requires a large payload session establishment.
         caseSessionMgr->FindOrEstablishSession(args.peerId, &mOnConnectedCallback, &mOnConnectionFailureCallback,
                                                TransportPayloadCapability::kLargePayload);
     });
+}
+
+void WebRTCProviderManager::OnDeviceConnectedWrapper(WebrtcTransport * transport, SessionHandle * session)
+{
+    if (transport == nullptr || session == nullptr)
+    {
+        ChipLogError(Camera, "Invalid transport or session");
+        return;
+    }
+
+    WebrtcTransport::RequestArgs args = transport->GetRequestArgs();
+    
+    std::string localSdp = transport->GetLocalDescription();
+    if (localSdp.empty())
+    {
+        ChipLogError(Camera, "Local SDP is empty, cannot send offer");
+        return;
+    }
+
+    WebRTCTransportRequestor::Commands::Offer::Type cmd;
+    cmd.webRTCSessionID = args.sessionId;
+    cmd.sdp = CharSpan::fromCharString(localSdp.c_str());
+
+    auto onSuccess = [](const ConcreteCommandPath & commandPath, const StatusIB & status, const auto & dataResponse) {
+        ChipLogProgress(Camera, "Offer command sent successfully");
+    };
+
+    auto onFailure = [](CHIP_ERROR error) {
+        ChipLogError(Camera, "Failed to send Offer: %" CHIP_ERROR_FORMAT, error.Format());
+    };
+
+    Messaging::ExchangeManager & exchangeMgr = Server::GetInstance().GetExchangeManager();
+    
+    // Send to endpoint 65534 on the controller (dynamic WebRTC Requestor cluster endpoint)
+    Controller::InvokeCommandRequest(&exchangeMgr, *session, 65534, cmd, onSuccess, onFailure,
+                                    NullOptional, NullOptional, nullptr, true);
 }
 
 void WebRTCProviderManager::ScheduleAnswerSend(uint16_t sessionId)
@@ -923,9 +961,8 @@ CHIP_ERROR WebRTCProviderManager::SendOfferCommand(Messaging::ExchangeManager & 
     std::string localSdp    = transport->GetLocalDescription();
     command.sdp             = CharSpan::fromCharString(localSdp.c_str());
 
-    WebrtcTransport::RequestArgs args = transport->GetRequestArgs();
-    // Now invoke the command using the found session handle
-    return Controller::InvokeCommandRequest(&exchangeMgr, sessionHandle, args.originatingEndpointId, command, onSuccess, onFailure,
+    // Send to endpoint 65534 on the controller (dynamic WebRTC Requestor cluster endpoint)
+    return Controller::InvokeCommandRequest(&exchangeMgr, sessionHandle, 65534, command, onSuccess, onFailure,
                                             /* timedInvokeTimeoutMs = */ NullOptional, /* responseTimeout = */ NullOptional,
                                             /* outCancelFn = */ nullptr, /*allowLargePayload = */ true);
 }

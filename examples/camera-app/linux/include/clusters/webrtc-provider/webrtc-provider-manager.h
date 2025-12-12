@@ -103,6 +103,8 @@ private:
 
     void ScheduleOfferSend(uint16_t sessionId);
 
+    void OnDeviceConnectedWrapper(WebrtcTransport * transport, chip::SessionHandle * session);
+
     void ScheduleICECandidatesSend(uint16_t sessionId);
 
     void ScheduleAnswerSend(uint16_t sessionId);

@@ -889,6 +889,9 @@ void InvokeCallback::OnDone(app::CommandSender * apCommandSender)
     jobject wrapperCallback = mWrapperCallbackRef.ObjectRef();
     JniGlobalReference globalRef(std::move(mWrapperCallbackRef));
 
+    // Mark as no longer in use - safe to delete now
+    mInUse = false;
+
     err = JniReferences::GetInstance().FindMethod(env, wrapperCallback, "onDone", "()V", &onDoneMethod);
     VerifyOrReturn(err == CHIP_NO_ERROR, ChipLogError(Controller, "Could not find onDone method"));
 
@@ -1264,6 +1267,14 @@ void deleteInvokeCallback(JNIEnv * env, jobject self, jlong callbackHandle)
     chip::DeviceLayer::StackLock lock;
     InvokeCallback * invokeCallback = reinterpret_cast<InvokeCallback *>(callbackHandle);
     VerifyOrReturn(invokeCallback != nullptr, ChipLogError(Controller, "InvokeCallback handle is nullptr"));
+    
+    // Don't delete if still in use - prevents crash
+    if (invokeCallback->mInUse)
+    {
+        ChipLogProgress(Controller, "InvokeCallback still in use, deferring deletion");
+        return;
+    }
+    
     chip::Platform::Delete(invokeCallback);
 }
 

@@ -22,6 +22,7 @@
 #include "webrtc-abstract.h"
 #include <lib/core/DataModelTypes.h>
 #include <lib/core/ScopedNodeId.h>
+#include <messaging/ExchangeContext.h>
 
 #include <string>
 
@@ -59,6 +60,7 @@ public:
         chip::FabricIndex fabricIndex;
         chip::EndpointId originatingEndpointId;
         chip::ScopedNodeId peerId;
+        chip::Messaging::ExchangeContext * exchangeContext = nullptr;
     };
 
     WebrtcTransport();
